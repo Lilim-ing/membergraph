@@ -71,6 +71,49 @@ def test_trace_is_replayable(data_dir, tmp_path):
     assert len(content) > 4000
 
 
+def test_llm_budget_exhaustion_degrades_instead_of_crashing(data_dir, tmp_path):
+    """A tiny LLM budget must end in a degraded plan, not an unhandled exception."""
+    out = tmp_path / "no_llm_budget"
+    plan = _run(data_dir, out, budget_usd=0.0001)
+
+    assert plan.degraded is True
+    assert "预算" in plan.degrade_reason
+    assert (out / "plan.md").exists()
+
+    events = [json.loads(line) for line in (out / "trace.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert any(e["type"] == "degrade" and e["stage"] == "planning" for e in events)
+    assert not any(e["type"] == "run_error" for e in events)
+
+
+def test_llm_budget_exhaustion_mid_run_keeps_partial_evidence(data_dir, tmp_path):
+    plan = _run(data_dir, tmp_path / "partial", budget_usd=0.0005)
+
+    assert plan.degraded is True
+    assert "取证阶段" in plan.degrade_reason
+    assert len(plan.evidence) == 1  # partial work is kept, not discarded
+    assert plan.claims == []
+
+
+def test_replay_escapes_closing_script_tag(tmp_path):
+    trace = tmp_path / "trace.jsonl"
+    trace.write_text(
+        json.dumps(
+            {
+                "seq": 1,
+                "offset_ms": 0,
+                "run_id": "r1",
+                "type": "run_start",
+                "agent": "orchestrator",
+                "topic": "</script><script>alert(1)</script>",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    content = render_trace(trace, tmp_path / "replay.html").read_text(encoding="utf-8")
+    assert "</script><script>alert(1)" not in content
+
+
 def test_same_input_same_evidence_values(data_dir, tmp_path):
     """Two runs must agree on the numbers; only ids and timings differ."""
     a = _run(data_dir, tmp_path / "a")

@@ -31,7 +31,7 @@ from .observability.trace import Tracer
 from .render import plan_to_markdown
 from .tools.cohort import DECOMP_SPECS, decompose
 from .tools.warehouse import Warehouse
-from .utils import fmt_delta, fmt_value, month_window
+from .utils import fmt_delta, month_window
 
 
 @dataclass
@@ -86,17 +86,33 @@ class Orchestrator:
             bb.write("budget_cny", cfg.budget_cny, "orchestrator")
             tracer.emit("run_start", agent="orchestrator", topic=cfg.topic, provider=cfg.provider, as_of=cfg.as_of)
 
+            llm_stopped = False
+
+            def degrade(stage: str, exc: BudgetExceeded, reason: str) -> None:
+                nonlocal degraded, degrade_reason, llm_stopped
+                degraded = True
+                degrade_reason = reason
+                tracer.emit("degrade", agent="orchestrator", reason=reason, stage=stage)
+                # Once the USD or wall-clock budget is gone every further LLM
+                # call would fail as well: stop calling agents instead of
+                # crashing on the next one.
+                if exc.kind in {"usd", "wall_ms"}:
+                    llm_stopped = True
+
             try:
-                planner.run(ctx, bb)
+                try:
+                    planner.run(ctx, bb)
+                except BudgetExceeded as exc:
+                    degrade("planning", exc, f"规划阶段预算耗尽（{exc.kind}），无法拆分子问题")
                 questions = [SubQuestion(**q) for q in bb.read("sub_questions", [])]
 
                 for q in questions:
+                    if llm_stopped:
+                        break
                     try:
                         analyst.run(ctx, bb, sub_question=q.model_dump())
                     except BudgetExceeded as exc:
-                        degraded = True
-                        degrade_reason = f"取证阶段预算耗尽（{exc.kind}），仅完成部分子问题"
-                        tracer.emit("degrade", agent="orchestrator", reason=degrade_reason, stage="analysis")
+                        degrade("analysis", exc, f"取证阶段预算耗尽（{exc.kind}），仅完成部分子问题")
                         break
 
                 if not degraded:
@@ -109,34 +125,43 @@ class Orchestrator:
                                 reason="主指标暂无 shift-share 定义，跳过以免输出误导性归因",
                             )
                     except BudgetExceeded as exc:
-                        degraded = True
-                        degrade_reason = f"分解阶段预算耗尽（{exc.kind}），跳过结构/行为拆解"
-                        tracer.emit("degrade", agent="orchestrator", reason=degrade_reason, stage="decompose")
+                        degrade("decompose", exc, f"分解阶段预算耗尽（{exc.kind}），跳过结构/行为拆解")
 
-                diagnostician.run(ctx, bb)
-
-                strategist.run(ctx, bb, round_no=1)
-
-                max_rounds = 2 if budget.level() < 2 else 1
-                for r in range(1, max_rounds + 1):
+                if not llm_stopped:
                     try:
-                        ok, critiques = critic.run(ctx, bb, round_no=r)
+                        diagnostician.run(ctx, bb)
                     except BudgetExceeded as exc:
-                        degraded = True
-                        degrade_reason = f"评审阶段预算耗尽（{exc.kind}），跳过第 {r} 轮评审"
-                        tracer.emit("degrade", agent="orchestrator", reason=degrade_reason, stage="critique")
-                        break
-                    if ok:
-                        break
-                    if r == max_rounds:
-                        tracer.emit("critique_exhausted", agent="critic", round=r)
-                        break
-                    strategist.run(
-                        ctx,
-                        bb,
-                        round_no=r + 1,
-                        critique=critiques[0].model_dump() if critiques else None,
-                    )
+                        degrade("diagnose", exc, f"归因阶段预算耗尽（{exc.kind}），跳过归因结论")
+
+                if not llm_stopped:
+                    try:
+                        strategist.run(ctx, bb, round_no=1)
+                    except BudgetExceeded as exc:
+                        degrade("strategy", exc, f"策略阶段预算耗尽（{exc.kind}），未产出执行动作")
+
+                if not llm_stopped:
+                    max_rounds = 2 if budget.level() < 2 else 1
+                    for r in range(1, max_rounds + 1):
+                        try:
+                            ok, critiques = critic.run(ctx, bb, round_no=r)
+                        except BudgetExceeded as exc:
+                            degrade("critique", exc, f"评审阶段预算耗尽（{exc.kind}），跳过第 {r} 轮评审")
+                            break
+                        if ok:
+                            break
+                        if r == max_rounds:
+                            tracer.emit("critique_exhausted", agent="critic", round=r)
+                            break
+                        try:
+                            strategist.run(
+                                ctx,
+                                bb,
+                                round_no=r + 1,
+                                critique=critiques[0].model_dump() if critiques else None,
+                            )
+                        except BudgetExceeded as exc:
+                            degrade("strategy", exc, f"修订阶段预算耗尽（{exc.kind}），保留上一版动作")
+                            break
 
                 compliance.run(ctx, bb)
 

@@ -9,7 +9,7 @@ test:
 	$(PY) -m pytest
 
 eval:
-	$(PY) evals/run.py --provider fake
+	$(PY) evals/run.py
 
 compliance:
 	$(PY) scripts/compliance_check.py .

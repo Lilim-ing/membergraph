@@ -12,7 +12,7 @@
     "warnings": 0,
     "degraded": false,
     "degrade_reason": "",
-    "elapsed_s": 0.271,
+    "elapsed_s": 0.479,
     "cost_usd": 0.00144,
     "tool_calls": 8,
     "orphan": 0
@@ -30,7 +30,7 @@
     "warnings": 0,
     "degraded": false,
     "degrade_reason": "",
-    "elapsed_s": 0.249,
+    "elapsed_s": 0.375,
     "cost_usd": 0.00126,
     "tool_calls": 6,
     "orphan": 0
@@ -48,7 +48,7 @@
     "warnings": 0,
     "degraded": false,
     "degrade_reason": "",
-    "elapsed_s": 0.232,
+    "elapsed_s": 0.461,
     "cost_usd": 0.00126,
     "tool_calls": 7,
     "orphan": 0
@@ -66,7 +66,7 @@
     "warnings": 0,
     "degraded": false,
     "degrade_reason": "",
-    "elapsed_s": 0.241,
+    "elapsed_s": 0.409,
     "cost_usd": 0.00126,
     "tool_calls": 6,
     "orphan": 0
@@ -84,7 +84,7 @@
     "warnings": 0,
     "degraded": false,
     "degrade_reason": "",
-    "elapsed_s": 0.26,
+    "elapsed_s": 0.451,
     "cost_usd": 0.00144,
     "tool_calls": 8,
     "orphan": 0
@@ -102,7 +102,7 @@
     "warnings": 0,
     "degraded": true,
     "degrade_reason": "取证阶段预算耗尽（tool_calls），仅完成部分子问题",
-    "elapsed_s": 0.131,
+    "elapsed_s": 0.228,
     "cost_usd": 0.00108,
     "tool_calls": 3,
     "orphan": 0

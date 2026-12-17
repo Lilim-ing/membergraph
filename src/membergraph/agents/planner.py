@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from ..contracts import SubQuestion
-from .base import AgentContext, BaseAgent
 from ..blackboard import Blackboard
+from ..contracts import SubQuestion
 from ..tools.metrics import list_metrics
+from .base import AgentContext, BaseAgent
 
 SYSTEM = (
     "你是会员增长团队的规划者。把一个模糊的业务议题拆成 3-4 个可被数据验证的子问题。"

@@ -79,7 +79,12 @@ Budget(max_usd=0.6, max_tool_calls=30, max_wall_ms=120_000)
 砍掉剩余子问题 → 跳过结构分解 → 只跑一轮评审 → 输出标注 degraded=true + 原因
 ```
 
-`tests/test_orchestrator.py::test_budget_exhaustion_degrades_honestly` 验证了这条路径。
+USD / 墙钟预算在任意阶段耗尽同样走降级路径（规划、取证、归因、策略、评审、修订各阶段都有保护），
+已产出的证据与结论保留，不会因为下一次 LLM 调用失败而抛异常。
+
+`tests/test_orchestrator.py::test_budget_exhaustion_degrades_honestly` 验证了工具调用预算耗尽的路径，
+`test_llm_budget_exhaustion_degrades_instead_of_crashing` 与
+`test_llm_budget_exhaustion_mid_run_keeps_partial_evidence` 覆盖了 LLM 预算耗尽的场景。
 
 ### trace 与回放
 
@@ -119,7 +124,7 @@ python evals/run.py
 报告里的 `$0.0077` 不是账单。`fake` provider 按固定费率 0.00018/次记账，用来验证计费链路和预算中断，全程没有任何网络请求、没有模型、没有 API key，实际花费 0 元。换 `--provider deepseek` 才会产生真实费用。
 
 ```bash
-python -m pytest    # 44 passed
+python -m pytest    # 47 passed
 ```
 
 ---
@@ -201,7 +206,7 @@ membergraph/
 │   └── cli.py
 ├── data/fixtures/          # 合成数据（8,000 会员 / 23,697 订单）
 ├── evals/                  # 6 个用例 + 报告
-├── tests/                  # 44 个测试
+├── tests/                  # 47 个测试
 └── docs/                   # 指标口径 / 架构 / 决策记录
 ```
 

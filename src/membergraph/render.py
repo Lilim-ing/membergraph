@@ -7,7 +7,6 @@ from .utils import fmt_value
 
 
 def plan_to_markdown(plan: Plan) -> str:
-    ev = plan.evidence_index()
     lines: list[str] = [
         f"# {plan.topic}",
         "",
@@ -50,8 +49,8 @@ def plan_to_markdown(plan: Plan) -> str:
         lines += [
             f"### 动作 {i}：{a.offer}",
             "",
-            f"| 项 | 内容 |",
-            f"|---|---|",
+            "| 项 | 内容 |",
+            "|---|---|",
             f"| 人群 | {a.segment} |",
             f"| 渠道 | {a.channel} |",
             f"| 权益 | {a.offer} |",

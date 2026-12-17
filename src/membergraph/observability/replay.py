@@ -32,7 +32,6 @@ def render_trace(trace_path: str | Path, out_path: str | Path) -> Path:
     run_id = events[0].get("run_id", "unknown") if events else "unknown"
     topic = next((e.get("topic") for e in events if e.get("type") == "run_start"), "")
     total_ms = max((e.get("offset_ms", 0) for e in events), default=1) or 1
-    agents = sorted({e.get("agent") or "orchestrator" for e in events})
 
     html = f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -93,8 +92,8 @@ def render_trace(trace_path: str | Path, out_path: str | Path) -> Path:
 </div>
 
 <script>
-const EVENTS = {json.dumps(events, ensure_ascii=False)};
-const COLORS = {json.dumps(COLORS, ensure_ascii=False)};
+const EVENTS = {_js_json(events)};
+const COLORS = {_js_json(COLORS)};
 const TOTAL = {total_ms};
 
 const lanes = document.getElementById('lanes');
@@ -168,3 +167,9 @@ def _esc(text: str) -> str:
         .replace(">", "&gt;")
         .replace('"', "&quot;")
     )
+
+
+def _js_json(obj: Any) -> str:
+    """JSON safe to inline inside <script>: a literal `</script>` in the data
+    would close the block early and break the page."""
+    return json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")

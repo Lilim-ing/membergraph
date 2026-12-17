@@ -97,7 +97,7 @@ def main() -> int:
         "# membergraph 离线评测报告",
         "",
         f"> 生成时间：{datetime.now().astimezone().isoformat(timespec='seconds')}",
-        f"> 数据：`data/fixtures`（seed 20261021）· provider：`fake`（确定性规则引擎）",
+        "> 数据：`data/fixtures`（seed 20261021）· provider：`fake`（确定性规则引擎）",
         f"> 用例：{len(results)} · 通过：{passed}/{len(results)} · 总耗时：{total_s:.1f}s",
         "",
         "## 结果",
